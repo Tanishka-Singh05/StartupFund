@@ -1,0 +1,5 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0a0a; font-family: 'Segoe UI', sans-serif; color: #fff; }
+a { color: inherit; }
+input:focus, textarea:focus { outline: none; border-color: #6366f1 !important; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
