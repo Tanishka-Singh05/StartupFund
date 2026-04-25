@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { ethers } from "ethers";
 import { useWallet } from "../context/WalletContext";
-import CrowdfundFactoryABI from "../abi/CrowdfundFactory.json";
+import CrowdfundFactoryArtifact from "../abi/CrowdfundFactory.json";
 
-// Replace with your deployed contract address
-const CONTRACT_ADDRESS = "0xYourDeployedContractAddress";
+const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS as string | undefined;
+const READ_ONLY_RPC_URL = import.meta.env.VITE_RPC_URL as string | undefined;
+
+const CrowdfundFactoryABI = (CrowdfundFactoryArtifact as { abi: ethers.InterfaceAbi }).abi;
 
 export interface Project {
   id: bigint;
@@ -21,12 +23,19 @@ export const useContract = () => {
   const { signer, provider } = useWallet();
 
   const contract = useMemo(() => {
-    if (!signer && !provider) return null;
-    return new ethers.Contract(
-      CONTRACT_ADDRESS,
-      CrowdfundFactoryABI,
-      signer ?? provider
-    );
+    if (!CONTRACT_ADDRESS || !ethers.isAddress(CONTRACT_ADDRESS)) {
+      console.warn("VITE_CONTRACT_ADDRESS is not set to a valid address");
+      return null;
+    }
+
+    const runner =
+      signer ??
+      provider ??
+      (READ_ONLY_RPC_URL ? new ethers.JsonRpcProvider(READ_ONLY_RPC_URL) : null);
+
+    if (!runner) return null;
+
+    return new ethers.Contract(CONTRACT_ADDRESS, CrowdfundFactoryABI, runner);
   }, [signer, provider]);
 
   const getAllProjects = async (): Promise<Project[]> => {

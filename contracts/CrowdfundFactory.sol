@@ -51,7 +51,9 @@ contract CrowdfundFactory {
 
     // Invest in a project
     function invest(uint256 _projectId) external payable {
+        require(_projectId < projectCount, "Project does not exist");
         Project storage p = projects[_projectId];
+        require(!p.withdrawn, "Project already withdrawn");
         require(block.timestamp < p.deadline, "Funding period over");
         require(msg.value > 0, "Send ETH to invest");
 
@@ -63,6 +65,7 @@ contract CrowdfundFactory {
 
     // Creator withdraws if goal met after deadline
     function withdraw(uint256 _projectId) external {
+        require(_projectId < projectCount, "Project does not exist");
         Project storage p = projects[_projectId];
         require(msg.sender == p.creator, "Not creator");
         require(block.timestamp >= p.deadline, "Not yet ended");
@@ -71,13 +74,15 @@ contract CrowdfundFactory {
 
         p.withdrawn = true;
         uint256 amount = p.amountRaised;
-        payable(p.creator).transfer(amount);
+        (bool ok, ) = payable(p.creator).call{value: amount}("");
+        require(ok, "Transfer failed");
 
         emit FundsWithdrawn(_projectId, p.creator, amount);
     }
 
     // Investor refunds if goal not met after deadline
     function refund(uint256 _projectId) external {
+        require(_projectId < projectCount, "Project does not exist");
         Project storage p = projects[_projectId];
         require(block.timestamp >= p.deadline, "Not yet ended");
         require(p.amountRaised < p.goalAmount, "Goal was reached");
@@ -86,7 +91,8 @@ contract CrowdfundFactory {
         require(amount > 0, "No contribution found");
 
         contributions[_projectId][msg.sender] = 0;
-        payable(msg.sender).transfer(amount);
+        (bool ok, ) = payable(msg.sender).call{value: amount}("");
+        require(ok, "Refund failed");
 
         emit RefundIssued(_projectId, msg.sender, amount);
     }

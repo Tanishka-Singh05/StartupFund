@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-fbb0b89df1359faed640f58fc539aee627754c5b",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.4.0"
+  },
+  "userSourceNameMap": {
+    "contracts/CrowdfundFactory.sol": "project/contracts/CrowdfundFactory.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/CrowdfundFactory.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract CrowdfundFactory {\n    struct Project {\n        uint256 id;\n        address creator;\n        string title;\n        string description;\n        uint256 goalAmount;   // in wei\n        uint256 deadline;     // unix timestamp\n        uint256 amountRaised;\n        bool withdrawn;\n    }\n\n    uint256 public projectCount;\n    mapping(uint256 => Project) public projects;\n    mapping(uint256 => mapping(address => uint256)) public contributions;\n\n    event ProjectCreated(uint256 indexed id, address indexed creator, string title, uint256 goal);\n    event FundReceived(uint256 indexed id, address indexed investor, uint256 amount);\n    event FundsWithdrawn(uint256 indexed id, address indexed creator, uint256 amount);\n    event RefundIssued(uint256 indexed id, address indexed investor, uint256 amount);\n\n    // Create a new project\n    function createProject(\n        string memory _title,\n        string memory _description,\n        uint256 _goalAmount,\n        uint256 _durationInDays\n    ) external {\n        require(_goalAmount > 0, \"Goal must be > 0\");\n        require(_durationInDays > 0, \"Duration must be > 0\");\n\n        uint256 deadline = block.timestamp + (_durationInDays * 1 days);\n\n        projects[projectCount] = Project({\n            id: projectCount,\n            creator: msg.sender,\n            title: _title,\n            description: _description,\n            goalAmount: _goalAmount,\n            deadline: deadline,\n            amountRaised: 0,\n            withdrawn: false\n        });\n\n        emit ProjectCreated(projectCount, msg.sender, _title, _goalAmount);\n        projectCount++;\n    }\n\n    // Invest in a project\n    function invest(uint256 _projectId) external payable {\n        require(_projectId < projectCount, \"Project does not exist\");\n        Project storage p = projects[_projectId];\n        require(!p.withdrawn, \"Project already withdrawn\");\n        require(block.timestamp < p.deadline, \"Funding period over\");\n        require(msg.value > 0, \"Send ETH to invest\");\n\n        p.amountRaised += msg.value;\n        contributions[_projectId][msg.sender] += msg.value;\n\n        emit FundReceived(_projectId, msg.sender, msg.value);\n    }\n\n    // Creator withdraws if goal met after deadline\n    function withdraw(uint256 _projectId) external {\n        require(_projectId < projectCount, \"Project does not exist\");\n        Project storage p = projects[_projectId];\n        require(msg.sender == p.creator, \"Not creator\");\n        require(block.timestamp >= p.deadline, \"Not yet ended\");\n        require(p.amountRaised >= p.goalAmount, \"Goal not reached\");\n        require(!p.withdrawn, \"Already withdrawn\");\n\n        p.withdrawn = true;\n        uint256 amount = p.amountRaised;\n        (bool ok, ) = payable(p.creator).call{value: amount}(\"\");\n        require(ok, \"Transfer failed\");\n\n        emit FundsWithdrawn(_projectId, p.creator, amount);\n    }\n\n    // Investor refunds if goal not met after deadline\n    function refund(uint256 _projectId) external {\n        require(_projectId < projectCount, \"Project does not exist\");\n        Project storage p = projects[_projectId];\n        require(block.timestamp >= p.deadline, \"Not yet ended\");\n        require(p.amountRaised < p.goalAmount, \"Goal was reached\");\n\n        uint256 amount = contributions[_projectId][msg.sender];\n        require(amount > 0, \"No contribution found\");\n\n        contributions[_projectId][msg.sender] = 0;\n        (bool ok, ) = payable(msg.sender).call{value: amount}(\"\");\n        require(ok, \"Refund failed\");\n\n        emit RefundIssued(_projectId, msg.sender, amount);\n    }\n\n    // Helper: get all projects as array\n    function getAllProjects() external view returns (Project[] memory) {\n        Project[] memory all = new Project[](projectCount);\n        for (uint256 i = 0; i < projectCount; i++) {\n            all[i] = projects[i];\n        }\n        return all;\n    }\n}"
+      }
+    }
+  }
+}

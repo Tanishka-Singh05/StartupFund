@@ -1,16 +1,9 @@
-import { ethers } from "hardhat";
+import { network } from "hardhat";
 
-async function main() {
-  console.log("Deploying CrowdfundFactory...");
+const { viem } = await network.connect();
 
-  const factory = await ethers.deployContract("CrowdfundFactory");
+console.log("Deploying CrowdfundFactory...");
 
-  await factory.waitForDeployment();
+const factory = await viem.deployContract("CrowdfundFactory");
 
-  console.log("Deployed to:", await factory.getAddress());
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+console.log("Deployed to:", factory.address);

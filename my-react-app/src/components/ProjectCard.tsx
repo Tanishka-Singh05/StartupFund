@@ -1,6 +1,6 @@
 import React from "react";
 import { ethers } from "ethers";
-import { Project } from "../hooks/useContract";
+import type { Project } from "../hooks/useContract";
 
 interface Props {
   project: Project;
